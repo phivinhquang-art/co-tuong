@@ -10,7 +10,7 @@ import { BAITAP, LUYEN } from './hoc-baitap.js';
 import { NHOMPH, PHOIHOP, BAITAP_PH } from './hoc-phoihop.js';
 import { NHOM, COTAN } from './hoc-cotan.js';
 import { BIEN, SOM } from './hoc-bien.js';
-import { HOA } from './hoc-hoa.js';
+import { HOA, KHAU } from './hoc-hoa.js';
 import { SAI } from './hoc-sai.js';
 import { point, child, chain, over, way, finish, split, shape } from './hoc-hinh.js';
 
@@ -123,7 +123,7 @@ function moves() {
 }
 
 // ------------------------------------------------------------------ bảng hướng dẫn: tên bài, B1 B2 B3 và các biến
-// g: {loai, ten, phu, buoc: [B1, B2, B3], hoa: thế giữ hòa, path: lời chỉ đường tới hình, goc: thế cờ của hình, flip, jump, rows, side, goi: câu nhắc dưới các biến}
+// g: {loai, ten, khau: [câu thuộc, điều nhớ], phu, buoc: [B1, B2, B3], hoa: thế giữ hòa, path: lời chỉ đường tới hình, goc: thế cờ của hình, flip, jump, rows, side, goi: câu nhắc dưới các biến}
 // rows: biến rẽ ra từ hình; side: biến phụ, đối phương đi khác trước khi tới hình. Mỗi dòng: {no, name, reply, end, f | href, ok, key, phu}
 // Trả về hàm tô sáng (bước, dòng, các dòng đã xem)
 function guide(g) {
@@ -135,7 +135,7 @@ function guide(g) {
   const step = (i, t, ...more) => steps[i] = h('div', { class: 'g-step' }, h('p', {}, h('b', {}, `B${B[0] ? i : i - 1}: ${t}`), B[i - 1] && ` ${B[i - 1]}`), ...more);
   const main = (g.rows || []).map(row), side = (g.side || []).map(row), more = side.length > 0 && h('details', {}, h('summary', {}, `Đối phương đi khác trước khi tới hình (${side.length})`), side);
   ui.guide.replaceChildren(h('section', { class: `guide${g.sai ? ' g-sai' : ''}`, 'aria-label': 'Bảng hướng dẫn' }, h('div', { class: 'g-top' }, g.loai), h('div', { class: 'g-box' },
-    h('b', { class: 'g-ten' }, g.ten), h('p', { class: 'g-sub' }, g.phu || (g.hoa ? 'Cách giữ hòa:' : 'Cách đánh:')),
+    h('b', { class: 'g-ten' }, g.ten), g.khau && h('div', { class: 'g-khau' }, h('small', {}, 'Khẩu quyết'), h('b', {}, g.khau[0]), g.khau[1] && h('p', {}, 'Nhớ: ', g.khau[1])), h('p', { class: 'g-sub' }, g.phu || (g.hoa ? 'Cách giữ hòa:' : 'Cách đánh:')),
     g.sai ? main : [B[0] && step(1, 'Chuẩn bị.'),
       step(2, g.hoa ? 'Về hình hòa.' : 'Đưa về hình cơ bản.', g.goc && h('p', { class: 'g-path' }, g.path), more),
       step(3, g.hoa ? 'Đối phương thử cách nào cũng giữ được hình.' : 'Từ hình đó, tính từng biến.', main, g.goi && h('p', { class: 'g-path' }, g.goi))])));
@@ -368,6 +368,16 @@ const variants = c => memo[c.id] ||= lines(c).map(([at, s, slip]) => {
 // Biến phụ: đối phương đi khác trước khi tới hình cơ bản
 const sides = c => (SOM[c.id] || []).map(([at, s]) => way(chain(c.f, c.luot, s.split(' ')), at, { win: c.kq === 'thang' }));
 const beaten = (c, k) => learn.ok[`ct/${c.id}/${k + 1}`], won = c => lines(c).filter((_, k) => beaten(c, k)).length, passed = c => won(c) === lines(c).length;
+// Thế Đỏ luôn thắng (có tat): chỉ ghi 100% thắng, không dạy cách hòa. Dâng quân vào miệng cho ăn cũng không tính là "đi sai là hòa".
+for (const c of COTAN) {
+  const X = HOA[c.id];
+  if (!X || c.kq !== 'thang') continue;
+  X.sai = (X.sai || []).filter(([at, line]) => {
+    const ms = line.split(' ').map(R.fromUci), b = ms.slice(0, at).reduce(R.applyMove, R.parseFen(c.f).board), m = ms[at], b2 = R.applyMove(b, m), x = ms[at + 1];
+    return !(x && b2[x.to] && (X.tat || (x.to === m.to && !b[m.to])));
+  });
+  if (X.tat) Object.assign(X, { hinh: [], tom: 'Đỏ đi đúng là chắc chắn thắng.', ti: '' });
+}
 // Hình hòa của một thế thắng, viết thành thế cờ riêng để xem và tự đánh: bạn cầm Đen, giữ hòa
 const holds = c => memo[c.id + '.h'] ||= (HOA[c.id]?.hinh || []).map((x, j) => ({ ...x, id: `${c.id}.h${j + 1}`, me: c, luot: x.luot || 'w', kq: 'hoa', cam: 'b', bien: x.bien.map(s => [0, s]) }));
 
@@ -547,7 +557,7 @@ let loai = 'Tất cả';
 function pageCoTan() {
   const kinds = ['Tất cả', ...new Set(COTAN.map(c => c.loai))], pick = COTAN.filter(c => loai === 'Tất cả' || c.loai === loai);
   view.replaceChildren(
-    h('h1', {}, 'Cờ tàn'), h('p', { class: 'dim' }, 'Mỗi thế đều đưa về hình cơ bản trước, rồi từ hình đó tính các biến (tối đa 4) của đối phương. Xem lời giải từng biến, rồi tự đánh tới khi thắng hoặc giữ hòa được đủ các biến. Thế nào cũng có đủ hai phía: cách thắng, cách giữ hòa, và những chỗ đi sai là mất thế thắng.'),
+    h('h1', {}, 'Cờ tàn'), h('p', { class: 'dim' }, 'Mỗi thế đều đưa về hình cơ bản trước, rồi từ hình đó tính các biến (tối đa 4) của đối phương. Xem lời giải từng biến, rồi tự đánh tới khi thắng hoặc giữ hòa được đủ các biến. Thế ghi 100% thắng thì chỉ cần học cách thắng. Các thế còn lại có cả cách giữ hòa và những chỗ đi sai là mất thế thắng.'),
     h('div', { class: 'chips' }, kinds.map(k => btn(k, () => { loai = k; pageCoTan(); }, `chip${k === loai ? ' on' : ''}`))),
     ...NHOM.flatMap(g => {
       const cs = pick.filter(c => c.nhom === g.id), full = COTAN.filter(c => c.nhom === g.id);
@@ -556,7 +566,7 @@ function pageCoTan() {
     }),
     h('p', { class: 'src' }, 'Phần lớn thế cờ và bốn cờ thế cổ lấy từ Wikipedia tiếng Trung, bài ', h('a', { href: 'https://zh.wikipedia.org/wiki/象棋勝和定式', target: '_blank', rel: 'noopener' }, '象棋勝和定式'), ' và ', h('a', { href: 'https://zh.wikipedia.org/wiki/百局象棋譜', target: '_blank', rel: 'noopener' }, '百局象棋譜'), ' (CC BY-SA 4.0). Lời giảng tiếng Việt soạn riêng, lời giải do Pikafish đánh.'));
 }
-const badge = c => h('span', { class: 'kq ' + c.kq }, c.kq === 'hoa' ? 'Hòa' : 'Đỏ thắng');
+const badge = c => h('span', { class: 'kq ' + c.kq }, c.kq === 'hoa' ? 'Hòa' : HOA[c.id]?.tat ? '100% thắng' : 'Đỏ thắng');
 
 const LOAITAN = { 'co-ban': 'CỜ TÀN CƠ BẢN', 'nang-cao': 'CỜ TÀN NÂNG CAO', 'co-the': 'CỜ THẾ CỔ' };
 // part: v1… xem lời giải, d1… tự đánh từng biến, danh: đánh từ đầu, h1… hình hòa, g1… tự giữ hình hòa, s1… đi sai ở đâu
@@ -568,7 +578,7 @@ function pageEnd(id, part = '') {
   if ((kind === 'h' || kind === 'g') && !hs.length || kind === 's' && !X.sai?.length) kind = 'v';
   const many = vs.length > 1, whole = kind === 'danh', k = whole ? 0 : Math.min(vs.length - 1, num), url = s => `#/co-tan/${c.id}/${s}`, todo = Math.max(0, vs.findIndex((_, j) => !beaten(c, j)));
   const chip = (t, href, on, title, ok) => h('a', { class: `chip${on ? ' on' : ''}${ok ? ' ok' : ''}`, href, title }, t), hong = win ? 'Đi sai là hòa' : me === 'w' || c.nhom === 'co-the' ? 'Đi sai là thua' : 'Đen đi sai là thua';
-  const H = hs[Math.min(hs.length - 1, num)], doi = X.doi && COTAN.find(x => x.id === X.doi);
+  const H = hs[Math.min(hs.length - 1, num)], draw = kind === 'h' || kind === 'g', doi = X.doi && COTAN.find(x => x.id === X.doi);
   // Các hình đặt cạnh nhau: nhìn hình là biết thắng hay hòa
   const pic = (n, kq, t, href) => h('a', { class: 'pic', href }, mini(n, flip), h('span', { class: 'kq ' + kq }, kq === 'hoa' ? 'Hòa' : 'Đỏ thắng'), h('small', {}, t));
   const pics = [
@@ -577,16 +587,16 @@ function pageEnd(id, part = '') {
   ].filter(Boolean);
   const so = pics.length > 1 && [h('h2', {}, 'Nhìn hình biết kết quả'), h('div', { class: 'pics' }, pics)];
   shell([
-    h('a', { href: '#/co-tan' }, '◀ Tất cả thế'), h('h1', {}, c.ten, c.han && h('small', {}, c.han)),
-    h('p', {}, badge(c), h('span', { class: 'dim' }, ` ${NHOM.find(g => g.id === c.nhom).ten}, ${c.luot === 'b' ? 'Đen' : 'Đỏ'} đi trước. `), X.tom || ''),
-    h('div', { class: 'chips' }, h('span', {}, 'Xem'), chip(win ? 'Cách thắng' : 'Cách giữ hòa', url('v1'), kind === 'v'), hs.length > 0 && chip(X.tat ? 'Muốn hòa thì sao' : 'Cách giữ hòa', url('h1'), kind === 'h'), X.sai?.length > 0 && chip(hong, url('s1'), kind === 's')),
+    h('a', { href: '#/co-tan' }, '◀ Tất cả thế'), draw ? h('h1', {}, `Hình hòa: ${H.ten}`) : h('h1', {}, c.ten, c.han && h('small', {}, c.han)),
+    draw ? h('p', {}, badge(H), ` Đen đi đúng là hòa, Đỏ không thắng được. Hình này khác thế đầu bài "${c.ten}".`) : h('p', {}, badge(c), h('span', { class: 'dim' }, ` ${NHOM.find(g => g.id === c.nhom).ten}, ${c.luot === 'b' ? 'Đen' : 'Đỏ'} đi trước. `), kind === 's' && win ? 'Thế đầu bài Đỏ thắng, đi sai mới thành hòa.' : X.tom || ''),
+    h('div', { class: 'chips' }, h('span', {}, 'Xem'), chip(win ? 'Cách thắng' : 'Cách giữ hòa', url('v1'), kind === 'v'), hs.length > 0 && chip('Cách giữ hòa', url('h1'), kind === 'h'), X.sai?.length > 0 && chip(hong, url('s1'), kind === 's')),
     h('div', { class: 'chips' }, h('span', {}, 'Tự đánh'), many && chip(win ? 'Thắng từng biến' : 'Giữ hòa từng biến', url(`d${(kind === 'd' ? k : todo) + 1}`), kind === 'd', null, passed(c)), chip(win ? 'Thắng, đánh từ đầu' : 'Giữ hòa, đánh từ đầu', url('danh'), whole, many ? 'Máy tự chọn một biến, không báo trước' : null),
       hs.length > 0 && chip('Cầm Đen giữ hòa', url(`g${kind === 'h' ? num + 1 : 1}`), kind === 'g', null, hs.every(won))),
   ], kind === 'h' || kind === 'g' ? [
-    X.tat && h('p', { class: 'note' }, h('b', {}, 'Loại này Đỏ luôn thắng. '), X.tat), h('p', {}, H.y), hs.length > 1 && h('p', { class: 'links' }, hs.map((x, j) => h('a', { href: url(kind + (j + 1)) }, `${j + 1}. ${x.ten}`))), h('h2', {}, 'Cách giữ hòa'), list('ol', H.buoc.filter(Boolean)), X.ti && h('p', { class: 'dim' }, X.ti), so,
+    h('p', {}, H.y), hs.length > 1 && h('p', { class: 'links' }, hs.map((x, j) => h('a', { href: url(kind + (j + 1)) }, `${j + 1}. ${x.ten}`))), X.ti && h('p', { class: 'dim' }, X.ti), so,
   ] : kind === 's' ? [X.y && h('p', {}, X.y), X.ti && h('p', { class: 'dim' }, X.ti), so]
     : [h('p', {}, c.y), h('h2', {}, !win && me === 'b' ? 'Cách giữ hòa' : 'Cách đánh'), list('ol', c.cach), h('p', { class: 'note' }, h('b', {}, 'Lưu ý: '), c.nho), X.y && [h('h2', {}, win ? 'Khi nào thành hòa' : 'Khi nào thì thua'), h('p', {}, X.y)], X.ti && h('p', { class: 'dim' }, X.ti), so]);
-  const g = { loai: LOAITAN[c.nhom], ten: c.ten, buoc: c.buoc, hoa: !win }, next = up && ['Thế tiếp', `#/co-tan/${up.id}`];
+  const g = { loai: LOAITAN[c.nhom], ten: c.ten, khau: KHAU[c.id], buoc: c.buoc, hoa: !win }, next = up && ['Thế tiếp', `#/co-tan/${up.id}`];
 
   if (kind === 's') {
     const err = me, tail = v => `nước ${v.no}, ${win ? 'thành hòa' : over(v.nodes.at(-1)) ? `thua sau ${v.turns} nước` : 'thua'}`;
@@ -598,10 +608,10 @@ function pageEnd(id, part = '') {
   }
   if (kind === 'h') {
     const ws = variants(H), nx = hs[num + 1];
-    return player({ at: 0, me: 'b', hoa: true, flip, guide: { loai: 'CÁCH GIỮ HÒA', ten: H.ten, buoc: H.buoc, hoa: true }, som: [], ways: ws.map((v, j) => ({ ...v, end: 'giữ được hòa', ok: beaten(H, j) })), intro: '', foot: () => [nx ? link(`Hình hòa ${num + 2}`, url(`h${num + 2}`)) : link('Tự giữ hòa', url(`g${num + 1}`))] });
+    return player({ at: 0, me: 'b', hoa: true, flip, guide: { loai: 'CÁCH GIỮ HÒA', ten: H.ten, khau: KHAU[H.id], buoc: H.buoc, hoa: true }, som: [], ways: ws.map((v, j) => ({ ...v, end: 'giữ được hòa', ok: beaten(H, j) })), intro: '', foot: () => [nx ? link(`Hình hòa ${num + 2}`, url(`h${num + 2}`)) : link('Tự giữ hòa', url(`g${num + 1}`))] });
   }
   if (kind === 'g') {
-    guide({ loai: 'TỰ GIỮ HÒA', ten: H.ten, buoc: H.buoc, hoa: true, goc: variants(H)[0].nodes[0], flip: true, path: 'Bấm vào hình nhỏ để xem lại cách giữ.', jump: () => { location.hash = url(`h${num + 1}`); } })(3);
+    guide({ loai: 'TỰ GIỮ HÒA', ten: H.ten, khau: KHAU[H.id], buoc: H.buoc, hoa: true, goc: variants(H)[0].nodes[0], flip: true, path: 'Bấm vào hình nhỏ để xem lại cách giữ.', jump: () => { location.hash = url(`h${num + 1}`); } })(3);
     return fight(H, { k: null, next: hs[num + 1] ? [`Giữ hình ${num + 2}`, url(`g${num + 2}`)] : next });
   }
   if (kind !== 'v') {
@@ -616,7 +626,7 @@ function pageEnd(id, part = '') {
   player({
     at: goc, me, flip, k, hoa: !win, cur: k ? vs[k].at : 0, guide: g, som: sides(c).map(v => ({ ...v, end: note(v) })), ways: vs.map((v, j) => ({ ...v, main: true, end: note({ ...v, main: true }), ok: beaten(c, j) })),
     intro: !goc ? '' : far > 3 ? `Từ đây tới ${hinh} mất ${far} nước. Xem từng nước, hoặc bấm "Tới ${hinh}".` : `Bấm "Tiến" để đưa về ${hinh} trước đã.`,
-    foot: (j, done) => [done && hs.length ? link('Xem cách giữ hòa', url('h1')) : done && X.sai ? link('Xem chỗ dễ sai', url('s1')) : link(many && j < vs.length ? `Tự đánh biến ${j + 1}` : 'Tự đánh', url(many && j < vs.length ? `d${j + 1}` : 'danh'))],
+    foot: (j, done) => [done && hs.length ? link('Xem cách giữ hòa', url('h1')) : done && X.sai?.length ? link('Xem chỗ dễ sai', url('s1')) : link(many && j < vs.length ? `Tự đánh biến ${j + 1}` : 'Tự đánh', url(many && j < vs.length ? `d${j + 1}` : 'danh'))],
   });
 }
 
