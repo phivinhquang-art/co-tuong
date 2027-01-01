@@ -1,0 +1,4 @@
+MoeLI.ttf: Font chu le TW-MOE-Li 3.00 (教育部隸書字型檔)
+Tac gia: 中華民國教育部 (Bo Giao duc Dai Loan)
+Giay phep: CC BY-ND 3.0 TW - duoc phat hanh lai, giu nguyen file va ghi nguon
+Nguon: https://language.moe.gov.tw/material/info?m=9fe3fb11-c3d5-41f2-b029-6d18a2c2fd0d
