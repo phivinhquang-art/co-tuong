@@ -8,7 +8,7 @@ export const NHOM = [
 
 export const COTAN = [
   // ---------------------------------------------------------------- cơ bản
-  { id: 'tot1a', nhom: 'co-ban', loai: 'Tốt', ten: 'Một Tốt thắng Tướng trơ', f: '9/5P3/4k4/9/9/9/9/9/3K5/9', kq: 'thang',
+  { id: 'tot1a', nhom: 'co-ban', loai: 'Tốt', ten: 'Một Tốt thắng Tướng trơ (Đen chỉ còn Tướng)', f: '9/5P3/4k4/9/9/9/9/9/3K5/9', kq: 'thang',
     y: 'Tốt chưa xuống tới hàng đáy thì một mình nó cũng thắng được, vì trong cờ tướng hết nước đi là thua.',
     buoc: ['Giữ Tốt ở hàng hai của cung, đừng cho xuống đáy.', 'Tướng chiếm trung lộ, Tốt ở lộ bên kia. Tướng Đen bị nhốt ở lộ sườn.', 'Tốt bước vào sát Tướng Đen, Tướng Đỏ đi một nước chờ. Đen hết nước đi.'],
     cach: ['Đưa Tướng ra lộ giữa để Tướng địch không về giữa được.', 'Tốt ép sang giữ lộ sát cạnh Tướng địch, vẫn ở hàng hai của cung.', 'Đi một nước chờ bằng Tướng. Đen không còn nước nào nên thua.'],
@@ -39,8 +39,8 @@ export const COTAN = [
     cach: ['Tốt cao đi vào lộ giữa hoặc lộ sườn, cắt đường của Tượng.', 'Tốt thấp chặn phía dưới, giữ hàng hai của cung.', 'Tướng Đỏ ra đúng lộ Tướng Đen định chạy tới, rồi chiếu hết.'],
     nho: 'Không cần đuổi bắt Tượng. Đích của bạn là Tướng.' },
 
-  { id: 'ma1a', nhom: 'co-ban', loai: 'Mã', ten: 'Một Mã thắng Tướng trơ', f: '4k4/9/9/2N6/9/9/9/9/5K3/9', kq: 'thang',
-    y: 'Một Mã không chiếu bí được, nhưng làm cho Tướng địch hết nước đi thì vẫn thắng.',
+  { id: 'ma1a', nhom: 'co-ban', loai: 'Mã', ten: 'Một Mã thắng Tướng trơ (Đen chỉ còn Tướng)', f: '4k4/9/9/2N6/9/9/9/9/5K3/9', kq: 'thang',
+    y: 'Bài này Đen không còn Tượng, chỉ còn một con Tướng. Muốn tập thế Đen còn Tượng thì mở bài "Một Mã khéo thắng một Tượng". Một Mã không chiếu bí được, nhưng làm cho Tướng địch hết nước đi thì vẫn thắng.',
     buoc: ['Tướng Đỏ giữ lộ 4, không cho Tướng Đen sang bên đó.', 'Đưa Mã ra biên để lấy đường vòng vào cung.', 'Đen đi cách nào Mã cũng qua lộ 8, lộ 6 rồi lộ 4. Tướng Đen hết nước đi.'],
     cach: ['Dùng Mã đuổi Tướng Đen khỏi lộ giữa.', 'Tướng Đỏ chiếm ngay lộ giữa.', 'Mã khóa ô còn lại, rồi đi một nước chờ.'],
     nho: 'Mấu chốt là lộ giữa. Bên nào giữ được lộ giữa thì bên đó chủ động.' },
@@ -65,7 +65,7 @@ export const COTAN = [
     cach: ['Giữ Tượng ở phía khác với Tướng.', 'Tướng lên xuống trên lộ sườn để đổi nước.', 'Đừng đưa Tượng tới ô mà Mã vừa đuổi vừa khóa được Tướng.'],
     nho: 'Coi chừng nước chờ của Tướng Đỏ: đi sai một nước là phải bỏ Tượng.' },
 
-  { id: 'phao1a', nhom: 'co-ban', loai: 'Pháo', ten: 'Pháo và Sĩ thắng Tướng trơ', f: '4k4/9/9/9/9/9/9/3A5/7C1/5K3', kq: 'thang',
+  { id: 'phao1a', nhom: 'co-ban', loai: 'Pháo', ten: 'Pháo và Sĩ thắng Tướng trơ (Đen chỉ còn Tướng)', f: '4k4/9/9/9/9/9/9/3A5/7C1/5K3', kq: 'thang',
     y: 'Pháo cần ngòi. Đỏ còn một Sĩ thì Sĩ chính là cái ngòi đó.',
     buoc: ['Giữ Sĩ ở lộ sườn để làm ngòi cho Pháo.', 'Pháo lùi về đáy, Tướng Đỏ lên một bước, sẵn sàng vào giữa.', 'Tướng Đen vừa rời lộ giữa là Tướng Đỏ chiếm ngay. Pháo vào sau Sĩ chiếu hết.'],
     cach: ['Dùng Pháo và Sĩ đuổi Tướng Đen khỏi lộ giữa.', 'Tướng Đỏ lên chiếm lộ giữa.', 'Đặt Sĩ thẳng lộ với Tướng Đen, Pháo ra sau Sĩ chiếu hết.'],
