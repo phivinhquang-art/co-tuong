@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cờ Tướng - Phân tích</title>
+<link rel="icon" href="app.ico"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home">
+  <div class="menu">
+    <h1>Cờ Tướng<small lang="zh" aria-hidden="true">象棋</small></h1>
+    <nav aria-label="Chơi và phân tích">
+      <h2>Chơi và phân tích</h2>
+      <button data-go="ban"><i class="k" aria-hidden="true">將</i><b>Bàn cờ</b><span id="h-ban">Tự đi từng nước, có chấm điểm</span></button>
+      <button data-go="may"><i class="k" aria-hidden="true">士</i><b>Đánh với máy</b><span>Chọn bên và mức khó</span></button>
+      <button data-go="chup"><i class="k" aria-hidden="true">炮</i><b>Chụp màn hình</b><span>Khoanh bàn cờ trong video, trang web</span></button>
+      <button data-go="anh"><i class="k" aria-hidden="true">象</i><b>Mở ảnh</b><span>Đọc thế cờ từ ảnh có sẵn</span></button>
+      <button data-go="xep"><i class="k" aria-hidden="true">卒</i><b>Xếp cờ</b><span>Tự xếp thế rồi xem nước nên đi</span></button>
+    </nav>
+    <nav aria-label="Học">
+      <h2>Học</h2>
+      <a href="hoc.html#/sat-phap"><i aria-hidden="true">車</i><b>Sát pháp</b><span id="h-sat">19 bài, có ví dụ và bài tập</span></a>
+      <a href="hoc.html#/phoi-hop"><i aria-hidden="true">炮</i><b>Phối hợp</b><span id="h-phoi">Xe Pháo Tốt, Xe Mã, Mã Pháo…</span></a>
+      <a href="hoc.html#/co-tan"><i aria-hidden="true">帥</i><b>Cờ tàn</b><span id="h-tan">Từ cơ bản tới nâng cao</span></a>
+      <a href="hoc.html#/luyen"><i aria-hidden="true">馬</i><b>Luyện nhanh</b><span id="h-luyen">Giải thế trộn lẫn mọi sát pháp</span></a>
+    </nav>
+  </div>
+</div>
+<script>if (location.hash === '#ban') document.getElementById('home').hidden = true;</script>
+<main>
+  <section class="left"><button class="bar" id="bar-top"></button><div id="main-board"></div><button class="bar" id="bar-bot"></button></section>
+
+  <section class="mid">
+    <div class="plates">
+      <div class="plate red" id="plate-w"><em>Đến lượt</em><input id="name-w" value="Đỏ" maxlength="24" spellcheck="false" aria-label="Tên bên Đỏ"><output id="score-w">–</output></div>
+      <div class="plate green" id="plate-b"><em>Đến lượt</em><input id="name-b" value="Đen" maxlength="24" spellcheck="false" aria-label="Tên bên Đen"><output id="score-b">–</output></div>
+    </div>
+    <div class="photo" id="photo">
+      <div class="tabs" id="photo-tabs">
+        <button data-tab="chart" class="on">Đồ thị điểm</button><button data-tab="image" id="tab-image" hidden>Ảnh chụp</button>
+      </div>
+      <div id="chart"></div>
+      <div id="shot" hidden><canvas id="shot-cv"></canvas><div class="shot-bar"><span id="shot-boards"></span><button id="shot-fix">Chỉnh khung bàn cờ</button></div></div>
+    </div>
+    <div class="ana">
+      <div class="status" id="status">Đang khởi động engine…</div>
+      <div id="ana-board"></div>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="tools">
+      <button id="b-snip" class="gold" title="Khoanh vùng bàn cờ trên màn hình (Ctrl+Alt+C)">Chụp màn hình</button>
+      <button id="b-again" class="gold" title="Chụp lại đúng vùng vừa khoanh, khỏi kéo chuột (Ctrl+Alt+V)" hidden>Chụp lại</button>
+      <button id="b-open" title="Chọn file ảnh, hoặc kéo thả ảnh vào đây, hoặc Ctrl+V">Mở ảnh</button>
+      <button id="b-new">Ván mới</button>
+      <button id="b-edit" title="Sửa hoặc tự xếp thế cờ">Xếp cờ</button>
+      <button id="b-flip">Lật bàn</button>
+      <button id="b-more">Khác</button>
+      <button id="b-home">Màn hình chính</button>
+      <a href="hoc.html">Học sát pháp, cờ tàn</a>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <div class="opts">
+      <div class="seg" id="turn" role="group" aria-label="Lượt đi"><span>Lượt đi</span><button data-v="w">Đỏ</button><button data-v="b">Đen</button></div>
+      <label>Máy đánh <select id="o-bot"><option value="">Không</option><option value="b">bên Đen</option><option value="w">bên Đỏ</option></select></label>
+      <label id="lv-wrap">Mức <select id="o-level"><option value="1">Dễ</option><option value="2">Vừa</option><option value="3" selected>Mạnh nhất</option></select></label>
+      <label>Tính mỗi nước <select id="o-time"><option value="3">3 giây</option><option value="5">5 giây</option><option value="10" selected>10 giây</option><option value="30">30 giây</option><option value="60">60 giây</option><option value="0">Liên tục</option></select></label>
+      <label><input type="checkbox" id="o-hint"> Mũi tên trên bàn lớn</label>
+      <label><input type="checkbox" id="o-sound"> Âm thanh</label>
+      <label>Kiểu tiếng <select id="o-tone"><option value="gion">Gỗ giòn</option><option value="tram">Gỗ trầm</option><option value="vang">Đanh, vang</option></select></label>
+      <label>Tiếng chiếu <select id="o-call"><option value="shi">Shi</option><option value="chieu">Chiếu</option><option value="tuong">Tướng (giọng Hoa)</option><option value="chuong">Chuông</option></select></label>
+    </div>
+    <div id="msg" role="status" hidden></div>
+    <div id="editor" hidden>
+      <div class="pal" id="pal"></div>
+      <p>Chọn quân rồi bấm vào ô để đặt. Kéo quân để dời. Muốn xóa thì kéo ra ngoài bàn hoặc bấm chuột phải.</p>
+      <div class="row"><button id="e-clear">Xóa hết</button><button id="e-start">Thế ban đầu</button><span class="sp"></span><button id="e-cancel">Hủy</button><button id="e-ok" class="gold">Xong</button></div>
+    </div>
+    <h2>Nước nên đi</h2>
+    <ol id="best"></ol>
+    <h2>Biên bản <span id="acc"></span></h2>
+    <div class="moves" id="moves-wrap"><table><thead><tr><th>#</th><th>Nước đi</th><th>Đỏ</th><th>Đen</th><th>Đánh giá</th></tr></thead><tbody id="moves"></tbody></table></div>
+    <div class="nav">
+      <button id="n-first" title="Về đầu (Home)">⏮</button><button id="n-prev" title="Lùi một nước (←)">◀</button>
+      <button id="n-next" title="Tiến một nước (→)">▶</button><button id="n-last" title="Tới cuối (End)">⏭</button>
+      <button id="n-undo" title="Bỏ nước vừa đi (Ctrl+Z)">Đi lại</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-crop">
+  <h3>Kéo 4 chấm vào 4 góc lưới bàn cờ</h3>
+  <p>Góc lưới là nơi đứng của 4 quân Xe lúc đầu ván, không phải mép gỗ của bàn.</p>
+  <div class="crop"><canvas id="crop-cv"></canvas></div>
+  <div class="row"><button id="c-rot">Xoay ảnh 90°</button><label><input type="checkbox" id="c-photo"> Bàn cờ thật (quân xoay nhiều hướng)</label><span class="sp"></span><button id="c-cancel">Hủy</button><button id="c-ok" class="gold">Đọc thế cờ</button></div>
+</dialog>
+
+<dialog id="d-bot">
+  <h3>Đánh với máy</h3>
+  <div class="ask" role="radiogroup" aria-label="Bạn cầm bên"><span>Bạn cầm</span><label><input type="radio" name="side" value="w" checked> Đỏ, đi trước</label><label><input type="radio" name="side" value="b"> Đen, đi sau</label></div>
+  <div class="ask" role="radiogroup" aria-label="Mức khó"><span>Mức khó</span><label><input type="radio" name="level" value="1"> Dễ</label><label><input type="radio" name="level" value="2"> Vừa</label><label><input type="radio" name="level" value="3"> Mạnh nhất</label></div>
+  <p id="bot-note" hidden>Ván đang dở sẽ được thay bằng ván mới.</p>
+  <div class="row"><span class="sp"></span><button id="bot-cancel">Hủy</button><button id="bot-ok" class="gold">Bắt đầu</button></div>
+</dialog>
+
+<dialog id="d-more">
+  <h3>Thế cờ và biên bản</h3>
+  <label class="col">Mã thế cờ (FEN) <input id="fen" spellcheck="false"></label>
+  <div class="row"><button id="m-copy">Chép FEN</button><button id="m-apply">Mở FEN này</button><span class="sp"></span><button id="m-save">Lưu biên bản (.txt)</button></div>
+  <hr>
+  <div class="row"><label>Số nước gợi ý <select id="o-pv"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label><span class="sp"></span><button id="m-close" class="gold">Đóng</button></div>
+  <p class="credit">Engine: <a href="https://github.com/official-pikafish/Pikafish" target="_blank" rel="noopener">Pikafish</a> (GPL-3.0). Font chữ lệ: <a href="https://language.moe.gov.tw/" target="_blank" rel="noopener">中華民國教育部</a> (CC BY-ND 3.0 TW).</p>
+</dialog>
+
+<div id="drop" hidden>Thả ảnh bàn cờ vào đây</div>
+<div id="busy" hidden><div><i></i><span id="busy-t">Đang đọc thế cờ…</span></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
