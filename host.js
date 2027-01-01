@@ -16,15 +16,28 @@ export async function setup() {
   a.href = 'README.md'; a.target = '_blank'; a.textContent = 'Nguồn và giấy phép';
   (document.querySelector('.credit') || document.body.appendChild(Object.assign(document.createElement('p'), { className: 'credit' }))).append(' ', a, '.');
   if (crossOriginIsolated) { sessionStorage.removeItem('coi'); return; }
-  if (!navigator.serviceWorker) return;
+  if (!navigator.serviceWorker) return advise();
   try {
     await navigator.serviceWorker.register('sw.js');
     await navigator.serviceWorker.ready;
-    if (sessionStorage.getItem('coi')) return;
+    if (sessionStorage.getItem('coi')) return advise();
     sessionStorage.setItem('coi', '1');
     location.reload();
     await new Promise(() => {});
-  } catch { /* không có service worker: engineRestart sẽ báo */ }
+  } catch { advise(); }
+}
+
+// Trình duyệt trong Zalo, Facebook: vẫn chơi được bằng engine nhẹ, nhưng chỉ cách mở Chrome để tính mạnh hơn
+function advise() {
+  light = true;
+  if (sessionStorage.getItem('khuyen')) return;
+  const el = (t, a, ...k) => { const x = Object.assign(document.createElement(t), a); x.append(...k); return x; }, url = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const copy = el('button', { textContent: 'Chép link', async onclick() { try { await navigator.clipboard.writeText(url); copy.textContent = 'Đã chép, dán vào Chrome'; } catch { prompt('Chép link này rồi dán vào Chrome:', url); } } });
+  const row = el('div', { className: 'row' }), box = el('div', { className: 'tip-web' }, el('p', { textContent: 'Bạn đang mở trong một trình duyệt hạn chế (như Zalo, Facebook). Trang vẫn chấm điểm và gợi ý bằng engine nhẹ, yếu hơn. Muốn tính mạnh nhất thì mở bằng Chrome.' }), row);
+  if (/Android/.test(navigator.userAgent)) row.append(el('a', { textContent: 'Mở bằng Chrome', href: `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end` }));
+  row.append(copy, el('button', { textContent: 'Đóng', onclick() { sessionStorage.setItem('khuyen', '1'); box.remove(); } }));
+  const h1 = document.querySelector('.menu h1'), view = document.getElementById('view');
+  if (h1) h1.after(box); else view?.before(box);
 }
 
 export const loadState = async () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -35,7 +48,9 @@ export const loadLearned = async () => { try { return await (await (await caches
 export const saveLearned = async s => { try { await (await caches.open(MEMORY)).put('learned.json', new Response(s)); } catch { /* bị chặn */ } };
 
 // ------------------------------------------------------------------ engine
-let on = null, worker = null;
+let on = null, worker = null, light = false, busy = false; // light: đang dùng engine nhẹ; busy: engine nhẹ đang tính; multi: số nước cần gợi ý, gửi lại mỗi khi mở worker mới
+let multi = '';
+export const weak = () => light;
 
 export function connect(handlers) { on = handlers; setTimeout(() => on.hello()); }
 
@@ -44,12 +59,12 @@ export const info = async () => ({ cpus: navigator.hardwareConcurrency || 2, mos
 
 export function engineRestart() {
   worker?.terminate(); worker = null;
-  if (!crossOriginIsolated) throw shown('Trình duyệt này không chạy được engine. Hãy mở bằng Chrome, Edge hoặc Safari mới');
+  if (light || !crossOriginIsolated) return lighter();
   const w = worker = new Worker('engine-worker.js');
   on.wait('Đang khởi động engine…');
   return new Promise((ok, no) => {
     let ready = false;
-    const fail = t => { if (worker !== w) return; w.terminate(); worker = null; if (ready) on.exit(); else no(shown(t)); };
+    const fail = t => { if (worker !== w) return; w.terminate(); worker = null; if (ready) on.exit(); else lighter().then(ok, () => no(shown(t))); };
     w.onmessage = ({ data: m }) => {
       if (worker !== w) return;
       if (m.line != null) on.line(m.line);
@@ -60,8 +75,31 @@ export function engineRestart() {
   });
 }
 
+// Engine nhẹ (engine-nhe.js) không cần trang được "cách ly" nên chạy được cả trong Zalo, Facebook. Pikafish hỏng thì cũng chuyển sang đây.
+function lighter() {
+  light = true; busy = false;
+  const w = worker = new Worker('engine-nhe.js', { type: 'module' });
+  return new Promise((ok, no) => {
+    w.onmessage = ({ data: m }) => {
+      if (worker !== w) return;
+      if (m.ready) return ok();
+      if (m.line.startsWith('bestmove')) busy = false;
+      on.line(m.line);
+    };
+    w.onerror = e => { e.preventDefault(); no(shown('Trình duyệt này không tính điểm được. Hãy mở bằng Chrome')); };
+  });
+}
+
 export async function engineSend(s) {
   if (!worker) return false;
+  if (light) {
+    if (s === 'stop') { // đang tính thì không nghe được lệnh dừng: tắt đi, mở cái mới
+      if (busy) { worker.terminate(); lighter().catch(() => {}); setTimeout(() => on.line('bestmove (none)')); }
+      return true;
+    }
+    if (/^go/m.test(s)) { if (multi) s = multi + '\n' + s; busy = true; }
+    const v = s.match(/^setoption name MultiPV.*$/gm); if (v) multi = v.at(-1);
+  }
   worker.postMessage(s);
   return true;
 }

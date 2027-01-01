@@ -92,6 +92,9 @@ export class Board {
     }
   }
 
+  // Khi xếp cờ thì giữ trang đứng yên để kéo quân bằng ngón tay
+  setHold(on) { this.hold = on; this.svg.classList.toggle('hold', on); }
+
   setFlip(f) { if (f === this.flip) return; this.flip = f; this.drawLabels(); this.board && this.set(this.board, false); }
 
   makePiece(p) {
@@ -170,10 +173,12 @@ export class Board {
   }
 
   bindInput() {
-    let from = -1, sx = 0, sy = 0, dragging = false;
+    // Ngón tay: vuốt trên bàn để cuộn trang, chạm rồi nhấc lên mới tính là bấm ô. Chỉ khi xếp cờ (hold) mới kéo quân bằng tay.
+    let from = -1, sx = 0, sy = 0, dragging = false, tap = null;
     this.svg.addEventListener('contextmenu', e => { e.preventDefault(); this.onSquare(this.squareAt(e), 'right'); });
     this.svg.addEventListener('pointerdown', e => {
       if (e.button) return;
+      if (e.pointerType === 'touch' && !this.hold) { from = -1; tap = e.isPrimary === false ? null : e; return; }
       const b = this.badgeAt(e);
       if (b) { from = -1; b.pick(); return; }
       from = this.squareAt(e); sx = e.clientX; sy = e.clientY; dragging = false;
@@ -191,6 +196,13 @@ export class Board {
       g.style.transform = `translate(${(e.clientX - r.left) / r.width * W}px,${(e.clientY - r.top) / r.height * H}px)`;
     });
     const up = e => {
+      if (tap && e.pointerType === 'touch') {
+        const t = tap; tap = null;
+        if (e.type !== 'pointerup' || Math.hypot(e.clientX - t.clientX, e.clientY - t.clientY) > 12) return;
+        const b = this.badgeAt(e);
+        if (b) b.pick(); else this.onSquare(this.squareAt(e), 'down');
+        return;
+      }
       if (from < 0) return;
       const g = this.pieces.get(from), f = from;
       from = -1;

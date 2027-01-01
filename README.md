@@ -9,7 +9,7 @@ Trang chơi, phân tích và học cờ tướng, chạy hoàn toàn trong trìn
 
 Lần mở đầu tiên phải tải engine khoảng 51 MB, các lần sau mở nhanh. Ảnh và ván cờ được xử lý và lưu ngay trên máy của bạn, không gửi đi đâu.
 
-Dùng Chrome, Edge hoặc Safari bản mới. Trình duyệt mở bên trong Zalo hoặc Facebook có thể không chạy được engine.
+Dùng Chrome, Edge hoặc Safari bản mới. Trình duyệt mở bên trong Zalo hoặc Facebook không chạy được engine chính, khi đó trang tự dùng `engine-nhe.js`, một engine nhẹ tự viết, yếu hơn.
 
 ## Nguồn và giấy phép
 

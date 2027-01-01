@@ -1,7 +1,7 @@
 import * as R from './rules.js';
 import { Board } from './board.js';
 import { Engine } from './engine.js';
-import { play as beep, strike, sound } from './sound.js';
+import { play as beep, strike, sound, muter } from './sound.js';
 import * as host from './host.js';
 
 const $ = id => document.getElementById(id);
@@ -446,12 +446,12 @@ function quad([a, b, c, d]) { // hình vuông đơn vị -> tứ giác
 // ------------------------------------------------------------------ sửa thế cờ
 function startEdit(board, turn, fromImage) {
   edit = { board: board.slice(), turn, pick: null, fromImage, back: { board, turn } };
-  engine.stop(); sel = -1; result = null;
+  engine.stop(); sel = -1; result = null; big.setHold(true);
   $('editor').hidden = false; $('b-edit').disabled = true;
   big.set(edit.board, false); small.set(edit.board, false);
   palette(); draw();
 }
-function endEdit() { edit = null; sel = -1; $('editor').hidden = true; $('b-edit').disabled = false; }
+function endEdit() { edit = null; big.setHold(false); sel = -1; $('editor').hidden = true; $('b-edit').disabled = false; }
 
 function palette() {
   const box = $('pal'); box.replaceChildren();
@@ -538,10 +538,12 @@ bindSel('o-pv', 'pv', true, () => analyse(true));
 bindSel('o-level', 'level', true, () => analyse(true));
 bindSel('o-bot', 'bot', false, () => { if (opt.bot) { flip = opt.bot === 'w'; big.setFlip(flip); small.setFlip(flip); } draw(); analyse(); });
 $('o-sound').checked = sound.on = opt.sound; $('o-tone').value = sound.tone = opt.tieng; $('o-call').value = sound.call = opt.ho;
+const mutes = ['mute-home', 'mute-ban'].map(id => muter($(id), on => { opt.sound = $('o-sound').checked = on; store.set('opt', opt); loa(); }));
+function loa() { for (const f of mutes) f(); }
 const sample = () => { beep('move', 'w'); beep('capture', 'b', 0.6); beep('move', 'w', 1.5); beep('check', 'w', 1.62); };
-$('o-sound').onchange = e => { opt.sound = sound.on = e.target.checked; store.set('opt', opt); sample(); };
-$('o-tone').onchange = e => { opt.tieng = sound.tone = e.target.value; opt.sound = sound.on = $('o-sound').checked = true; store.set('opt', opt); sample(); };
-$('o-call').onchange = e => { opt.ho = sound.call = e.target.value; opt.sound = sound.on = $('o-sound').checked = true; store.set('opt', opt); beep('check'); };
+$('o-sound').onchange = e => { opt.sound = sound.on = e.target.checked; store.set('opt', opt); loa(); sample(); };
+$('o-tone').onchange = e => { opt.tieng = sound.tone = e.target.value; opt.sound = sound.on = $('o-sound').checked = true; store.set('opt', opt); loa(); sample(); };
+$('o-call').onchange = e => { opt.ho = sound.call = e.target.value; opt.sound = sound.on = $('o-sound').checked = true; store.set('opt', opt); loa(); beep('check'); };
 $('o-hint').checked = opt.hint;
 $('o-hint').onchange = e => { opt.hint = e.target.checked; store.set('opt', opt); marks(); };
 

@@ -3,7 +3,7 @@ import * as R from './rules.js';
 import * as M from './mate.js';
 import { Board } from './board.js';
 import { Engine } from './engine.js';
-import { play as beep, strike, sound } from './sound.js';
+import { play as beep, strike, sound, muter } from './sound.js';
 import * as host from './host.js';
 import { SATPHAP } from './hoc-satphap.js';
 import { BAITAP, LUYEN } from './hoc-baitap.js';
@@ -19,18 +19,20 @@ let saved = await host.loadState();
 // ok: bài đã tự làm được; xem: ví dụ đã xem hết (số 0 là hình cơ bản); last: chỗ học gần nhất; best: chuỗi đúng dài nhất; sec: số giây mỗi nước khi tự chạy
 const learn = { last: '', best: 0, sec: 3, ...saved.learn, ok: { ...saved.learn?.ok }, xem: { ...saved.learn?.xem } };
 sound.on = saved.opt?.sound ?? true; sound.tone = saved.opt?.tieng ?? 'tram'; sound.call = saved.opt?.ho ?? 'shi';
-let timer = 0;
+let timer = 0, loud = null; // loud: vừa đổi tắt/bật tiếng, chờ lưu
 const save = () => { timer ||= setTimeout(flush, 300); };
 async function flush() {
   // Đọc lại bản mới nhất rồi chỉ thay phần học, để không đè lên ván cờ đang lưu
   clearTimeout(timer); timer = 0;
   const now = await host.loadState();
   if (Object.keys(now).length) saved = now;
-  saved.learn = learn;
+  saved.learn = learn; if (loud !== null) saved.opt = { ...saved.opt, sound: loud };
   host.saveState(JSON.stringify(saved));
 }
-addEventListener('pagehide', () => { if (timer) { saved.learn = learn; host.saveState(JSON.stringify(saved), true); } });
+addEventListener('pagehide', () => { if (timer) { saved.learn = learn; if (loud !== null) saved.opt = { ...saved.opt, sound: loud }; host.saveState(JSON.stringify(saved), true); } });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+muter(document.getElementById('mute'), on => { loud = on; save(); });
 
 const view = document.getElementById('view');
 const h = (tag, at = {}, ...kids) => {
@@ -369,22 +371,36 @@ const beaten = (c, k) => learn.ok[`ct/${c.id}/${k + 1}`], won = c => lines(c).fi
 // Hình hòa của một thế thắng, viết thành thế cờ riêng để xem và tự đánh: bạn cầm Đen, giữ hòa
 const holds = c => memo[c.id + '.h'] ||= (HOA[c.id]?.hinh || []).map((x, j) => ({ ...x, id: `${c.id}.h${j + 1}`, me: c, luot: x.luot || 'w', kq: 'hoa', cam: 'b', bien: x.bien.map(s => [0, s]) }));
 
+// Vào đánh phải thấy đủ quân như đề bài. Hình cơ bản mà đã mất bớt quân thì lùi về chỗ cuối cùng còn đủ quân; xa quá (trên 8 nước mỗi bên) thì đành vào ngay hình và nói rõ
+const count = n => n.board.filter(Boolean).length;
+function opening(c, v) {
+  let i = v.at; while (i && count(v.nodes[i]) < count(v.nodes[0])) i--;
+  return v.slip || v.at - i > 16 ? v.at : i;
+}
+// Những quân đã mất từ đầu bài tới thế n, ví dụ "Đen đã mất 1 Tượng, 2 Sĩ"
+function gone(a, n) {
+  const t = { w: [], b: [] };
+  for (const p of 'RNCPABrncpab') { const d = a.board.filter(x => x === p).length - n.board.filter(x => x === p).length; if (d > 0) t[R.sideOf(p)].push(`${d} ${R.NAMES[p.toUpperCase()]}`); }
+  return ['b', 'w'].filter(s => t[s].length).map(s => `${SIDE[s]} đã mất ${t[s].join(', ')}`).join(', ');
+}
+
 // o.k: biến đang tập, vào thẳng chỗ rẽ; không có k thì đánh từ đầu và máy tự chọn một biến, không báo trước. o.next: thế tiếp theo
 function fight(c, o) {
   const vs = variants(c), many = vs.length > 1, whole = o.k == null, me = c.cam || 'w', foe = SIDE[R.other(me)];
-  const rest = vs.map((_, k) => k).filter(k => !beaten(c, k)), pool = rest.length ? rest : vs.map((_, k) => k);
-  const k = whole ? pool[(Math.random() * pool.length) | 0] : o.k, v = vs[k], from = whole ? 0 : v.at + 1, win = () => c.kq === 'thang' || (!!v.slip && act.cur > v.at && onLine(v.at + 1)), again = () => fight(c, o);
+  const rest = vs.map((_, k) => k).filter(k => !beaten(c, k)), some = rest.length ? rest : vs.map((_, k) => k), tough = some.filter(k => !(count(vs[k].nodes[vs[k].at + 2] || vs[k].nodes.at(-1)) < count(vs[k].nodes[vs[k].at + 1]))), pool = tough.length ? tough : some; // biến đối phương thí quân ngay thì để sau cùng
+  const k = whole ? pool[(Math.random() * pool.length) | 0] : o.k, v = vs[k], dau = whole ? 0 : opening(c, v), early = !whole && dau < v.at, from = whole || early ? dau : v.at + 1, win = () => c.kq === 'thang' || (!!v.slip && act.cur > v.at && onLine(v.at + 1)), again = () => fight(c, o);
   const goal = c.me ? `Bạn cầm Đen, máy cầm Đỏ tìm cách thắng. Giữ được ${HOLD} nước là đạt.` : whole && many ? `Bạn cầm ${SIDE[me]}. Máy đã chọn sẵn một biến, bạn tìm cách đáp.` : v.slip ? `Thế này vốn hòa nhưng ${foe} vừa đi sai. Bạn cầm ${SIDE[me]}, hãy thắng.` : c.kq === 'thang' ? `Bạn cầm ${SIDE[me]}, hãy thắng máy.` : `Bạn cầm ${SIDE[me]}, giữ hòa trong ${HOLD} nước là đạt.`;
-  let mine = 0, warned = false;
+  let mine = 0, warned = false, luot = 0; // luot tăng mỗi khi đi lại, để nước máy đang chờ của lần trước tự hủy
+  const mat = whole || early ? '' : gone(v.nodes[0], v.nodes[v.at]);
   const onLine = n => act.nodes.slice(1, n + 1).every((x, i) => R.toUci(x.move) === v.line[i]); // còn đi đúng theo biến tới nước thứ n
   const before = () => { let i = act.cur - 1; while (i >= from && act.nodes[i].turn !== me) i--; return i >= from ? i : -1; };
-  const bar = () => buttons(btn('Gợi ý', hint), before() >= 0 && btn('Đi lại', undo), btn('Đánh lại từ đầu', again), h('span', { class: 'sp' }), link('Xem lời giải', c.me ? `#/co-tan/${c.me.id}/${c.id.split('.')[1]}` : `#/co-tan/${c.id}/v${k + 1}`, 'chip'));
+  const bar = () => buttons(btn('Gợi ý', hint), before() >= 0 && btn('Đi lại', undo), btn('Đánh lại từ đầu', again), mat && link('Đánh từ lúc đủ quân', `#/co-tan/${c.id}/danh`, 'chip'), h('span', { class: 'sp' }), link('Xem lời giải', c.me ? `#/co-tan/${c.me.id}/${c.id.split('.')[1]}` : `#/co-tan/${c.id}/v${k + 1}`, 'chip'));
   const stop = (t, cls, next) => {
     act.side = null; act.lock = false; act.free = true; say(t, cls); moves();
     buttons(btn('Đánh lại', again), before() >= 0 && btn('Đi lại', undo), h('span', { class: 'sp' }), next && link(next[0], next[1]));
   };
   const pass = t => {
-    const hit = !many || (act.cur > v.at && onLine(v.at + 1));
+    const hit = !many || early || (act.cur > v.at && onLine(v.at + 1));
     if (hit) { learn.ok[`ct/${c.id}/${k + 1}`] = 1; save(); document.querySelector(`[data-k="${c.id}/${k + 1}"]`)?.classList.add('ok'); }
     beep('end', 'w', 0.45);
     const left = vs.findIndex((_, j) => !beaten(c, j)), so = `${won(c)}/${vs.length} biến`;
@@ -404,11 +420,11 @@ function fight(c, o) {
     act.lock = true;
     const move = m => { step(m); act.lock = false; if (!ended()) ready(); };
     // Bạn còn đi đúng bài thì máy đi theo biến; bạn đi khác thì engine tự tìm cách đỡ tốt nhất
-    if (v.line[act.cur] && onLine(act.cur)) { say('Máy đang đi…'); later(600, () => move(R.fromUci(v.line[act.cur]))); return; }
+    if (v.line[act.cur] && onLine(act.cur)) { const t = luot; say('Máy đang đi…'); later(600, () => { if (t === luot) move(R.fromUci(v.line[act.cur])); }); return; }
     say('Máy đang nghĩ…');
     ask(1000, l => {
       const val = l.mate != null ? (l.mate > 0 ? -9999 : 9999) : -l.cp; // điểm theo phía bạn
-      const lost = win() ? val < 100 : val < -300, go = () => move(R.fromUci(l.pv[0]));
+      const lost = host.weak?.() ? val < -9000 : win() ? val < 100 : val < -300, go = () => move(R.fromUci(l.pv[0]));
       if (lost && !warned) {
         warned = true; beep('wrong');
         say([h('b', {}, win() ? 'Nước vừa rồi làm mất thế thắng. ' : 'Nước vừa rồi làm bạn thua' + (l.mate > 0 ? mateText(l.mate) : '') + '. '), 'Nên đi lại nước đó.'], 'bad');
@@ -418,13 +434,14 @@ function fight(c, o) {
   }
   function ready() {
     if (!win() && mine >= HOLD) return pass(`Bạn giữ vững ${HOLD} nước, thế này hòa.`);
-    say([act.cur ? h('b', {}, `${foe} đi ${here().note}. `) : '', !act.cur || (!whole && act.cur === from) ? goal : win() ? 'Đến lượt bạn.' : `Đến lượt bạn. Đã giữ ${mine}/${HOLD} nước.`]);
+    const an = act.cur >= from + 2 && act.nodes[act.cur - 2].board[act.nodes[act.cur - 1].move.to];
+    say([an ? `Bạn vừa ăn ${R.NAMES[an.toUpperCase()]} của ${foe}. ` : '', act.cur ? h('b', {}, `${foe} đi ${here().note}. `) : '', !act.cur || (!whole && act.cur === from && !early) ? goal + (mat ? ` Bài này vào thẳng hình cơ bản, tới đây ${mat}.` : '') : win() ? 'Đến lượt bạn.' : `Đến lượt bạn. Đã giữ ${mine}/${HOLD} nước.`]);
     bar();
   }
   function undo() {
     const i = before();
     if (i < 0) return;
-    mine = Math.max(0, mine - 1); warned = false; want = null; engine?.stop();
+    luot++; mine = Math.max(0, mine - 1); warned = false; want = null; engine?.stop();
     act.side = me; act.free = false; act.lock = false; back(i); ready();
   }
   function hint() {
@@ -434,8 +451,13 @@ function fight(c, o) {
     act.lock = true; say('Để mình tính thử…');
     ask(1500, l => { act.lock = false; tell(R.fromUci(l.pv[0])); });
   }
-  begin({ nodes: v.nodes.slice(0, whole ? 1 : v.at + 1), cur: whole ? 0 : v.at, side: me, flip: me === 'b', onMove(m) { mine++; step(m); if (!ended()) machine(); } });
+  begin({ nodes: v.nodes.slice(0, from === v.at + 1 ? v.at + 1 : dau + 1), cur: dau, side: me, flip: me === 'b', onMove(m) { mine++; step(m); if (!ended()) machine(); } });
   if (whole && here().turn === me) return ready();
+  if (early) {
+    const noi = `Biến ${k + 1}. Bắt đầu từ lúc còn đủ quân. Đưa về hình cơ bản, rồi ${foe} sẽ đi ${v.name}. `;
+    if (here().turn === me) { ready(); say([noi, goal]); return; }
+    say(noi); buttons(); act.lock = true; later(1200, machine); return;
+  }
   if (!whole) { act.arrows = [{ ...R.fromUci(v.line[v.at]), kind: 'bien', no: `${k + 1}` }]; act.title = v.at === vs[0].at ? 'HÌNH CƠ BẢN' : ''; marks(); }
   say(whole ? goal : `Biến ${k + 1}: ${foe} sắp đi ${v.name}. Bạn nhớ cách đánh chưa?`); buttons();
   act.lock = true; later(whole ? 700 : 1200, whole ? machine : () => { step(R.fromUci(v.line[v.at])); act.lock = false; ready(); });

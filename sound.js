@@ -107,6 +107,14 @@ const KINDS = {
   wrong: t => bell(t, 150, 0.35, 0.14, 'square'),
 };
 
+// Nút tắt, bật tiếng đặt ở mọi trang: b là nút, save(on) để nhớ lựa chọn
+export function muter(b, save) {
+  const draw = () => { b.innerHTML = `<i aria-hidden="true">${sound.on ? '🔊' : '🔇'}</i><span>${sound.on ? 'Tắt tiếng' : 'Bật tiếng'}</span>`; b.title = sound.on ? 'Tắt tiếng' : 'Bật tiếng'; b.setAttribute('aria-label', b.title); b.classList.toggle('off', !sound.on); };
+  b.onclick = () => { sound.on = !sound.on; if (sound.on) play('move'); else ctx?.suspend(); save(sound.on); draw(); };
+  draw();
+  return draw;
+}
+
 // delay: số giây chờ trước khi kêu
 export function play(kind, side = 'w', delay = 0) {
   if (!sound.on) return;

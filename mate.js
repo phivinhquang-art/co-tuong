@@ -4,7 +4,7 @@ import { NAMES, sideOf, other, pseudoMoves, applyMove } from './rules.js';
 
 // ------------------------------------------------------------------ bàn cờ dạng số cho nhanh (+ Đỏ, − Đen)
 const K = 1, A = 2, B = 3, N = 4, R = 5, C = 6, P = 7;
-const num = board => Int8Array.from(board, p => (p ? ' KABNRCP'.indexOf(p.toUpperCase()) * (p < 'a' ? 1 : -1) : 0));
+export const num = board => Int8Array.from(board, p => (p ? ' KABNRCP'.indexOf(p.toUpperCase()) * (p < 'a' ? 1 : -1) : 0));
 const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const T = Array.from({ length: 90 }, (_, s) => {
   const r = (s / 9) | 0, c = s % 9, inb = (a, b) => a >= 0 && a < 10 && b >= 0 && b < 9, pal = (a, b) => b >= 3 && b <= 5 && (a >= 0 && a <= 2 || a >= 7 && a <= 9);
@@ -25,7 +25,7 @@ const T = Array.from({ length: 90 }, (_, s) => {
   };
 });
 
-function gen(b, sd) {
+export function gen(b, sd) {
   const m = [];
   for (let s = 0; s < 90; s++) {
     const p = b[s] * sd, t = T[s];
@@ -47,7 +47,7 @@ function gen(b, sd) {
   }
   return m;
 }
-function checked(b, sd) {
+export function checked(b, sd) {
   const k = b.indexOf(K * sd), t = T[k];
   if (k < 0) return true;
   for (let d = 0; d < 4; d++) {
